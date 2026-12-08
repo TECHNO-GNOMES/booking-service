@@ -8,7 +8,9 @@ import (
 	"github.com/nurgal1ev/booking-service/internal/models"
 	"github.com/nurgal1ev/booking-service/internal/repository/refresh_token"
 	"github.com/nurgal1ev/booking-service/internal/repository/user"
+	"github.com/nurgal1ev/booking-service/internal/service/jwt"
 	"golang.org/x/crypto/bcrypt"
+	"gorm.io/gorm"
 )
 
 type User struct {
@@ -41,14 +43,17 @@ type UpdateUserRequest struct {
 type UserService struct {
 	userRepo         *user.UserRepo
 	refreshTokenRepo *refresh_token.RefreshTokenRepo
+	jwtService       *jwt.JWTService
 	jwtSecret        string
+	db               *gorm.DB
 }
 
-func NewUserService(userRepo *user.UserRepo, jwtSecret string, refreshTokenRepo *refresh_token.RefreshTokenRepo) *UserService {
+func NewUserService(userRepo *user.UserRepo, jwtSecret string, refreshTokenRepo *refresh_token.RefreshTokenRepo, jwtService *jwt.JWTService) *UserService {
 	return &UserService{
 		userRepo:         userRepo,
 		jwtSecret:        jwtSecret,
 		refreshTokenRepo: refreshTokenRepo,
+		jwtService:       jwtService,
 	}
 }
 
@@ -145,17 +150,17 @@ func (s *UserService) Login(ctx context.Context, email *string, phone *string, p
 		return "", "", errors.New("invalid credentials")
 	}
 
-	token, err := generateJWT(user.ID, user.Email, user.Role, s.jwtSecret)
+	token, err := s.jwtService.GenerateToken(user.ID, user.Email, user.Role)
 	if err != nil {
 		return "", "", err
 	}
 
-	refreshToken, err := generateRefreshToken(user.ID, s.jwtSecret)
+	refreshToken, err := s.jwtService.GenerateRefreshToken(user.ID)
 	if err != nil {
 		return "", "", err
 	}
 
-	if err := s.refreshTokenRepo.Create(ctx, &models.RefreshToken{
+	if err := s.refreshTokenRepo.Create(ctx, s.db, &models.RefreshToken{
 		UserID:    user.ID,
 		Token:     refreshToken,
 		ExpiresAt: time.Now().Add(30 * 24 * time.Hour),
