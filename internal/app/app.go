@@ -7,21 +7,29 @@ import (
 	"github.com/nurgal1ev/booking-service/internal/repository/property"
 	"github.com/nurgal1ev/booking-service/internal/repository/refresh_token"
 	userRepo "github.com/nurgal1ev/booking-service/internal/repository/user"
+	jwt2 "github.com/nurgal1ev/booking-service/internal/service/jwt"
 	propertyService "github.com/nurgal1ev/booking-service/internal/service/property"
 	userService "github.com/nurgal1ev/booking-service/internal/service/user"
 	"github.com/nurgal1ev/booking-service/internal/transport/httpv1"
 	propertyHandler "github.com/nurgal1ev/booking-service/internal/transport/httpv1/handler/property"
 	userHandler "github.com/nurgal1ev/booking-service/internal/transport/httpv1/handler/user"
 	"gorm.io/gorm"
+
+	refreshTokenService "github.com/nurgal1ev/booking-service/internal/service/refresh_token"
 )
 
 func InitHandlers(db *gorm.DB, cfg *config.Config, s3Client *s3.Client) httpv1.Handlers {
 	filestorage := seaweedfs.NewFileStorage(s3Client, cfg.S3Config.S3Endpoint, cfg.S3Config.S3PublicEndpoint)
-	refreshTokenRepository := refresh_token.NewRefreshTokenRepo(db)
 
+	refreshTokenRepository := refresh_token.NewRefreshTokenRepo(db)
 	userRepository := userRepo.NewUserRepo(db)
-	userService := userService.NewUserService(userRepository, cfg.Auth.Secret, refreshTokenRepository)
-	userHandler := userHandler.NewUserHandler(userService, filestorage)
+
+	jwtService := jwt2.NewJWTService(cfg.Auth.Secret)
+
+	userService := userService.NewUserService(userRepository, cfg.Auth.Secret, refreshTokenRepository, jwtService, db)
+	refreshService := refreshTokenService.NewRefreshTokenService(refreshTokenRepository, userRepository, jwtService, db)
+
+	userHandler := userHandler.NewUserHandler(userService, filestorage, jwtService, refreshService)
 
 	propertyRepository := property.NewPropertyRepo(db)
 	propertyService := propertyService.NewPropertyService(propertyRepository, userRepository)
