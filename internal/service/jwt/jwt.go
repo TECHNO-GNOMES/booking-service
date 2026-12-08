@@ -22,7 +22,7 @@ func generateJWT(userID uint, email string, role string, secret string) (string,
 		"email":   email,
 		"role":    role,
 		"type":    "access_token",
-		"exp":     time.Now().Add(24 * time.Hour).Unix(),
+		"exp":     time.Now().Add(15 * time.Minute).Unix(),
 	})
 
 	return token.SignedString([]byte(secret))
