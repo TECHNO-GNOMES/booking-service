@@ -16,9 +16,8 @@ func NewRefreshTokenRepo(db *gorm.DB) *RefreshTokenRepo {
 	return &RefreshTokenRepo{db: db}
 }
 
-func (r *RefreshTokenRepo) Create(ctx context.Context, token *models.RefreshToken) error {
-	query := r.db.WithContext(ctx).Create(token).Error
-	return query
+func (r *RefreshTokenRepo) Create(ctx context.Context, db *gorm.DB, token *models.RefreshToken) error {
+	return db.WithContext(ctx).Create(token).Error
 }
 
 func (r *RefreshTokenRepo) FindByToken(ctx context.Context, token string) (*models.RefreshToken, error) {
@@ -33,15 +32,18 @@ func (r *RefreshTokenRepo) FindByToken(ctx context.Context, token string) (*mode
 	return &refreshToken, nil
 }
 
-func (r *RefreshTokenRepo) Revoke(ctx context.Context, token string) error {
-	result := r.db.WithContext(ctx).Model(&models.RefreshToken{}).Where("token = ?", token).Update("revoked", true)
+func (r *RefreshTokenRepo) Revoke(ctx context.Context, db *gorm.DB, token string) error {
+	result := db.WithContext(ctx).
+		Model(&models.RefreshToken{}).
+		Where("token = ? AND revoked = ?", token, false).
+		Update("revoked", true)
 
 	if result.Error != nil {
 		return result.Error
 	}
 
 	if result.RowsAffected == 0 {
-		return errors.New("token not found")
+		return errors.New("token not found or already revoked")
 	}
 
 	return nil
