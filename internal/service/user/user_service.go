@@ -48,12 +48,13 @@ type UserService struct {
 	db               *gorm.DB
 }
 
-func NewUserService(userRepo *user.UserRepo, jwtSecret string, refreshTokenRepo *refresh_token.RefreshTokenRepo, jwtService *jwt.JWTService) *UserService {
+func NewUserService(userRepo *user.UserRepo, jwtSecret string, refreshTokenRepo *refresh_token.RefreshTokenRepo, jwtService *jwt.JWTService, db *gorm.DB) *UserService {
 	return &UserService{
 		userRepo:         userRepo,
 		jwtSecret:        jwtSecret,
 		refreshTokenRepo: refreshTokenRepo,
 		jwtService:       jwtService,
+		db:               db,
 	}
 }
 
