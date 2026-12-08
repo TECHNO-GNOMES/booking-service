@@ -6,8 +6,11 @@ import (
 	"time"
 
 	"github.com/nurgal1ev/booking-service/internal/models"
+	"github.com/nurgal1ev/booking-service/internal/repository/refresh_token"
 	"github.com/nurgal1ev/booking-service/internal/repository/user"
+	"github.com/nurgal1ev/booking-service/internal/service/jwt"
 	"golang.org/x/crypto/bcrypt"
+	"gorm.io/gorm"
 )
 
 type User struct {
@@ -38,14 +41,20 @@ type UpdateUserRequest struct {
 }
 
 type UserService struct {
-	userRepo  *user.UserRepo
-	jwtSecret string
+	userRepo         *user.UserRepo
+	refreshTokenRepo *refresh_token.RefreshTokenRepo
+	jwtService       *jwt.JWTService
+	jwtSecret        string
+	db               *gorm.DB
 }
 
-func NewUserService(userRepo *user.UserRepo, jwtSecret string) *UserService {
+func NewUserService(userRepo *user.UserRepo, jwtSecret string, refreshTokenRepo *refresh_token.RefreshTokenRepo, jwtService *jwt.JWTService, db *gorm.DB) *UserService {
 	return &UserService{
-		userRepo:  userRepo,
-		jwtSecret: jwtSecret,
+		userRepo:         userRepo,
+		jwtSecret:        jwtSecret,
+		refreshTokenRepo: refreshTokenRepo,
+		jwtService:       jwtService,
+		db:               db,
 	}
 }
 
@@ -116,38 +125,52 @@ func (s *UserService) FindByEmail(ctx context.Context, email string) (*models.Us
 	return user, err
 }
 
-func (s *UserService) Login(ctx context.Context, email *string, phone *string, password string) (string, error) {
+func (s *UserService) Login(ctx context.Context, email *string, phone *string, password string) (string, string, error) {
 	var user *models.User
 	var err error
 
 	if email != nil {
 		user, err = s.userRepo.FindByEmail(ctx, *email)
 		if err != nil {
-			return "", err
+			return "", "", err
 		}
 	} else if phone != nil {
 		user, err = s.userRepo.FindByPhone(ctx, *phone)
 		if err != nil {
-			return "", err
+			return "", "", err
 		}
 	} else {
-		return "", errors.New("invalid credentials")
+		return "", "", errors.New("invalid credentials")
 	}
 
 	if user == nil {
-		return "", errors.New("invalid credentials")
+		return "", "", errors.New("invalid credentials")
 	}
 
 	if err := bcrypt.CompareHashAndPassword([]byte(user.Password), []byte(password)); err != nil {
-		return "", errors.New("invalid credentials")
+		return "", "", errors.New("invalid credentials")
 	}
 
-	token, err := generateJWT(user.ID, user.Email, user.Role, s.jwtSecret)
+	token, err := s.jwtService.GenerateToken(user.ID, user.Email, user.Role)
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
 
-	return token, nil
+	refreshToken, err := s.jwtService.GenerateRefreshToken(user.ID)
+	if err != nil {
+		return "", "", err
+	}
+
+	if err := s.refreshTokenRepo.Create(ctx, s.db, &models.RefreshToken{
+		UserID:    user.ID,
+		Token:     refreshToken,
+		ExpiresAt: time.Now().Add(30 * 24 * time.Hour),
+		Revoked:   false,
+	}); err != nil {
+		return "", "", err
+	}
+
+	return token, refreshToken, nil
 }
 
 func (s *UserService) Update(ctx context.Context, id uint, req *UpdateUserRequest) (*models.User, error) {

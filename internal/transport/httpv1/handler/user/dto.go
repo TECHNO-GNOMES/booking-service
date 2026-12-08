@@ -42,7 +42,8 @@ type LoginInput struct {
 
 type LoginOutput struct {
 	Body struct {
-		AccessToken string `json:"accessToken"`
+		AccessToken  string `json:"accessToken"`
+		RefreshToken string `json:"refreshToken"`
 	}
 }
 
@@ -79,5 +80,18 @@ type UploadAvatarInput struct {
 type UploadAvatarOutput struct {
 	Body struct {
 		AvatarURL string `json:"avatar_url"`
+	}
+}
+
+type RefreshInput struct {
+	Body struct {
+		RefreshToken string `json:"refreshToken"`
+	}
+}
+
+type RefreshOutput struct {
+	Body struct {
+		AccessToken  string `json:"accessToken"`
+		RefreshToken string `json:"refreshToken"`
 	}
 }
