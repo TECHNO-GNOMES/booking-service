@@ -54,4 +54,12 @@ func RegisterRoutes(api huma.API, handler *UserHandler, authSecret string) {
 		Security:    []map[string][]string{{"jwt": {}}},
 		Middlewares: authMiddleware,
 	}, handler.UpdateAvatarHandler)
+
+	huma.Register(api, huma.Operation{
+		Method:      http.MethodPost,
+		Path:        "/api/v1/auth/refresh",
+		Summary:     "Обновить токены",
+		Tags:        []string{"Auth"},
+		Description: "Обновляет Access Token и Refresh Token",
+	}, handler.RefreshHandler)
 }

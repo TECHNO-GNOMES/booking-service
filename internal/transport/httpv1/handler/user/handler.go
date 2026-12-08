@@ -5,17 +5,21 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/nurgal1ev/booking-service/internal/infrastructure/seaweedfs"
+	jwt2 "github.com/nurgal1ev/booking-service/internal/service/jwt"
+	"github.com/nurgal1ev/booking-service/internal/service/refresh_token"
 	"github.com/nurgal1ev/booking-service/internal/service/user"
 	"github.com/nurgal1ev/booking-service/internal/transport/middleware"
 )
 
 type UserHandler struct {
-	userService *user.UserService
-	fileStorage *seaweedfs.FileStorage
+	userService         *user.UserService
+	fileStorage         *seaweedfs.FileStorage
+	jwtService          *jwt2.JWTService
+	refreshTokenService *refresh_token.RefreshTokenService
 }
 
-func NewUserHandler(userService *user.UserService, fileStorage *seaweedfs.FileStorage) *UserHandler {
-	return &UserHandler{userService: userService, fileStorage: fileStorage}
+func NewUserHandler(userService *user.UserService, fileStorage *seaweedfs.FileStorage, jwtService *jwt2.JWTService, refreshTokenService *refresh_token.RefreshTokenService) *UserHandler {
+	return &UserHandler{userService: userService, fileStorage: fileStorage, jwtService: jwtService, refreshTokenService: refreshTokenService}
 }
 
 func (u *UserHandler) RegisterHandler(ctx context.Context, input *RegisterInput) (*RegisterOutput, error) {
@@ -34,7 +38,7 @@ func (u *UserHandler) RegisterHandler(ctx context.Context, input *RegisterInput)
 		email = createdUser.Email
 	}
 
-	token, err := u.userService.GenerateToken(createdUser.ID, email, createdUser.Role)
+	token, err := u.jwtService.GenerateToken(createdUser.ID, email, createdUser.Role)
 	if err != nil {
 		return nil, err
 	}
@@ -147,6 +151,27 @@ func (u *UserHandler) GetMeHandler(ctx context.Context, input *GetUserInput) (*G
 			Gender:    profile.Gender,
 			Address:   profile.Address,
 			Phone:     profile.Phone,
+		},
+	}, nil
+}
+
+func (u *UserHandler) RefreshHandler(ctx context.Context, input *RefreshInput) (*RefreshOutput, error) {
+	if input.Body.RefreshToken == "" {
+		return nil, huma.Error400BadRequest("refresh token is required")
+	}
+
+	accessToken, refreshToken, err := u.refreshTokenService.Refresh(ctx, input.Body.RefreshToken)
+	if err != nil {
+		return nil, huma.Error401Unauthorized("invalid refresh token")
+	}
+
+	return &RefreshOutput{
+		Body: struct {
+			AccessToken  string `json:"accessToken"`
+			RefreshToken string `json:"refreshToken"`
+		}{
+			AccessToken:  accessToken,
+			RefreshToken: refreshToken,
 		},
 	}, nil
 }
