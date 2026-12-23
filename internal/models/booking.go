@@ -1,8 +1,6 @@
 package models
 
 import (
-	"time"
-
 	"gorm.io/gorm"
 )
 
@@ -12,10 +10,8 @@ type Booking struct {
 	UserID uint `gorm:"not null;index"`
 	User   User `gorm:"foreignKey:UserID"`
 
-	CheckIn  time.Time `gorm:"not null"`
-	CheckOut time.Time `gorm:"not null"`
+	PropertyID uint
+	Properties []Property `gorm:"foreignKey:PropertyID"`
 
-	TotalPrice int    `gorm:"not null"`
-	Status     string `gorm:"not null;default:pending"`
-	GuestCount int    `gorm:"not null;default:1"`
+	Status string
 }

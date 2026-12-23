@@ -1,6 +1,5 @@
 package booking
 
-/*
 import (
 	"context"
 	"errors"
@@ -8,7 +7,6 @@ import (
 
 	"github.com/nurgal1ev/booking-service/internal/models"
 	"github.com/nurgal1ev/booking-service/internal/repository/booking"
-	"github.com/nurgal1ev/booking-service/internal/repository/unit"
 )
 
 type Booking struct {
@@ -30,7 +28,7 @@ func NewBookingService(bookingRepo *booking.BookingRepo) *BookingService {
 	return &BookingService{bookingRepo: bookingRepo}
 }
 
-func (s *BookingService) Create(ctx context.Context, userID uint, b *Booking) (*models.Booking, error) {
+/*func (s *BookingService) Create(ctx context.Context, userID uint, b *Booking) (*models.Booking, error) {
 	unit, err := s.unitRepo.FindByID(ctx, b.UnitID)
 	if err != nil {
 		return nil, err
@@ -68,7 +66,7 @@ func (s *BookingService) Create(ctx context.Context, userID uint, b *Booking) (*
 	}
 
 	return &booking, nil
-}
+}*/
 
 func (s *BookingService) GetUserBookings(ctx context.Context, userID uint) ([]models.Booking, error) {
 	bookings, err := s.bookingRepo.FindByUserID(ctx, userID)
@@ -137,4 +135,4 @@ func (s *BookingService) Confirm(ctx context.Context, id uint, userRole string) 
 	}
 
 	return nil
-}*/
+}
